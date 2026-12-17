@@ -1,0 +1,60 @@
+# Database
+storage/jobpilot.db
+*.sqlite3
+
+# Python / Virtual Environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Storage / User Data uploads & generated documents
+storage/uploads/
+!storage/uploads/.gitkeep
+storage/generated/
+!storage/generated/.gitkeep
+storage/jobpilot.db
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+.next/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Test / Temporary files
+test.txt
+check_*.py
+http_results.txt
+
+# Additional safety
+.env.*
+!.env.example
+**/venv/
+**/.venv/
+**/__pycache__/
+*.log
+*.pem
+*.key
+secrets/
+
+# Exclude temporary and destructive test utilities
+frontend/postcss.config.cjs.new
+backend/tests/reset_db.py

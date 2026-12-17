@@ -1,0 +1,53 @@
+﻿/* CSS Reset and Base Styles */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 210 20% 5%;
+  --foreground: 0 0% 93.9%;
+  --primary-start: 217  91% 54.1%;
+  --primary-end: 243  84.1% 61.4%;
+  --accent-start: 250  80% 55%;
+  --accent-end: 280  80% 60%;
+}
+
+:root[data-theme="dark"] {
+  --background: 210 18% 12%;
+  --foreground: 0 0% 93.9%;
+  --surface: 22 30% 25%;
+  --border: 30 10% 30%;
+  --muted: 210 14% 38%;
+}
+
+@layer base {
+  html {
+    font-family: Inter, system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    font-weight: 400;
+    color: hsl(var(--foreground));
+    background-color: hsl(var(--background));
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    min-width: 320px;
+    line-height: inherit;
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+}
+
+@layer utilities {
+  .gradient-primary {
+    background: linear-gradient(135deg, hsl(var(--primary-start)), hsl(var(--primary-end)));
+  }
+
+  .gradient-accent {
+    background: linear-gradient(135deg, hsl(var(--accent-start)), hsl(var(--accent-end)));
+  }
+}

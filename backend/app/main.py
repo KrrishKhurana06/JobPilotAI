@@ -1,0 +1,57 @@
+﻿"""Main FastAPI application entry point"""
+
+import logging
+import sys
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from .api import health_router, resume_router, profiles_router
+from .core.config import settings
+from .database import Base, engine
+
+logger = logging.getLogger(__name__)
+
+# Create tables if they don't exist
+Base.metadata.create_all(bind=engine)
+
+# Initialize FastAPI app
+app = FastAPI(
+    title=settings.APP_NAME,
+    description="AI-Powered Job Application Assistant",
+    version="1.0.0",
+    debug=settings.DEBUG,
+    openapi_url=f"{settings.API_V1_STR}/openapi.json",
+    docs_url="/docs",
+    redoc_url="/redoc",
+)
+
+# Configure CORS
+if settings.BACKEND_CORS_ORIGINS:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"] if settings.DEBUG else settings.BACKEND_CORS_ORIGINS,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+# Include routers
+app.include_router(health_router, prefix=f"{settings.API_V1_STR}")
+app.include_router(profiles_router)
+app.include_router(resume_router)
+
+
+@app.get("/", tags=["Root"])
+async def read_root():
+    """Root endpoint"""
+    return {
+        "message": f"Welcome to {settings.APP_NAME}",
+        "version": "1.0.0",
+        "documentation": "/docs",
+        "api_endpoint": settings.API_V1_STR
+    }
+
+
+logger.info(f"Application initialized: {settings.APP_NAME} v1.0.0")
