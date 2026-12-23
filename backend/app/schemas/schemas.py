@@ -70,6 +70,19 @@ class JobPreferencesRead(JobPreferencesBase):
     updated_at: Optional[datetime] = None
 
 
+class JobPreferencesUpdate(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    
+    target_roles: Optional[List[str]] = None
+    desired_locations: Optional[List[str]] = None
+    job_types: Optional[List[str]] = None
+    min_salary: Optional[int] = None
+    currency: Optional[str] = None
+    remote_only: Optional[bool] = None
+    auto_apply_threshold: Optional[float] = None
+    excluded_companies: Optional[List[str]] = None
+
+
 # Master Resume Schemas
 class MasterResumeBase(BaseModel):
     model_config = ConfigDict(from_attributes=True)

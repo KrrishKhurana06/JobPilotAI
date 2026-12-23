@@ -1,0 +1,27 @@
+# JobPilot AI Backend Dependencies
+# Install with: .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+
+# Web framework
+fastapi>=0.110
+uvicorn>=0.27
+python-multipart>=0.0.9
+
+# Database
+sqlalchemy>=2.0
+alembic>=1.13
+
+# Data validation / settings
+pydantic>=2.5
+pydantic-settings>=2.1
+
+# Async HTTP client (job connectors)
+aiohttp>=3.9
+
+# Document processing (resumes)
+pypdf>=4.0
+python-docx>=1.1
+
+# Testing
+pytest>=8.0
+httpx>=0.27
+

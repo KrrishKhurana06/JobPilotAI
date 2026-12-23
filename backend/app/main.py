@@ -7,7 +7,15 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import health_router, resume_router, profiles_router
+from .api import (
+    health_router,
+    resume_router,
+    profiles_router,
+    jobs_router,
+    applications_router,
+    preferences_router,
+    stats_router,
+)
 from .core.config import settings
 from .database import Base, engine
 
@@ -41,6 +49,10 @@ if settings.BACKEND_CORS_ORIGINS:
 app.include_router(health_router, prefix=f"{settings.API_V1_STR}")
 app.include_router(profiles_router)
 app.include_router(resume_router)
+app.include_router(jobs_router, prefix=f"{settings.API_V1_STR}")
+app.include_router(applications_router, prefix=f"{settings.API_V1_STR}")
+app.include_router(preferences_router)
+app.include_router(stats_router, prefix=f"{settings.API_V1_STR}")
 
 
 @app.get("/", tags=["Root"])
