@@ -18,6 +18,7 @@ from .api import (
     automation_router,
     career_profile_router,
     skill_gap_router,
+    recommendations_router,
 )
 # Import models to ensure all tables are registered
 from .models import connectors  # noqa: F401
@@ -62,6 +63,7 @@ app.include_router(stats_router, prefix=f"{settings.API_V1_STR}")
 app.include_router(automation_router, prefix=f"{settings.API_V1_STR}")
 app.include_router(career_profile_router, prefix=f"{settings.API_V1_STR}")
 app.include_router(skill_gap_router, prefix=f"{settings.API_V1_STR}")
+app.include_router(recommendations_router, prefix=f"{settings.API_V1_STR}")
 
 
 @app.get("/", tags=["Root"])

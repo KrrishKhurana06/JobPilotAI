@@ -10,6 +10,7 @@ from .stats import router as stats_router
 from .automation_router import router as automation_router
 from .career_profile_router import router as career_profile_router
 from .skill_gap_router import router as skill_gap_router
+from .recommendations_router import router as recommendations_router
 
 __all__ = [
     "health_router",
@@ -22,4 +23,5 @@ __all__ = [
     "automation_router",
     "career_profile_router",
     "skill_gap_router",
+    "recommendations_router",
 ]
