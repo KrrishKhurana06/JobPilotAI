@@ -1,4 +1,4 @@
-﻿# GitHub Repository Setup Instructions
+# GitHub Repository Setup Instructions
 
 ## Current Status
 
@@ -96,3 +96,4 @@ The `.gitignore` excludes:
 - All files are project source code and configuration
 - Database files and uploads are excluded via .gitignore
 - The project is ready for version control once permission issues are resolved
+

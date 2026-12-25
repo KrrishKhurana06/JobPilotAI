@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "jobpilot-frontend",
   "version": "1.0.0",
   "private": true,
@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@headlessui/react": "^1.7.17",
-    "@heroicons/react": "^2.2.1",
+    "@heroicons/react": "^2.1.0",
     "axios": "^1.7.2",
     "lucide-react": "^0.370.0",
     "react": "^18.3.1",
@@ -20,7 +20,7 @@
   "devDependencies": {
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
-    "@vitejs/plugin-react": "^5.2.10",
+    "@vitejs/plugin-react": "^4.3.0",
     "@typescript-eslint/eslint-plugin": "^8.31.1",
     "@typescript-eslint/parser": "^8.31.1",
     "autoprefixer": "^10.4.20",

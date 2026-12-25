@@ -58,3 +58,4 @@ secrets/
 # Exclude temporary and destructive test utilities
 frontend/postcss.config.cjs.new
 backend/tests/reset_db.py
+

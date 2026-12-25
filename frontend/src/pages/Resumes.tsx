@@ -6,7 +6,8 @@ export default function Resumes() {
   const { resumes, uploadResume, loading } = useApi();
   const [uploading, setUploading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [uploadResult, setUploadResult] = useState(null);
+  interface UploadResult { success: boolean; data?: unknown; error?: string }
+  const [uploadResult, setUploadResult] = useState<UploadResult | null>(null);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -28,8 +29,8 @@ export default function Resumes() {
       const result = await uploadResume(formData);
       setUploadResult({ success: true, data: result });
       setSelectedFile(null);
-    } catch (error) {
-      setUploadResult({ success: false, error: error.message });
+    } catch (error: any) {
+      setUploadResult({ success: false, error: error?.message || 'Upload failed' });
     } finally {
       setUploading(false);
     }

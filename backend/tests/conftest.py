@@ -45,7 +45,7 @@ def assert_all_extension_tables_exist():
         "job_listings", "hr_contacts", "applications", "application_batches",
         "generated_resumes", "cover_letters", "email_messages", "follow_ups",
         "activity_logs", "job_source_configs", "job_content_hashes",
-        "connector_configs",
+        "connector_configs", "resume_versions",
     ]
     with engine.connect() as conn:
         rows = conn.execute(text("SELECT name FROM sqlite_master WHERE type='table'"))

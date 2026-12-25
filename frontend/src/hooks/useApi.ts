@@ -107,9 +107,9 @@ export function useApi() {
         jobs: { matched: jobStats.matched_jobs ?? 0 },
         jobStats: jobStats
       });
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error fetching data:', err);
-      setError(err.message || 'Failed to fetch data');
+      setError(err?.message || 'Failed to fetch data');
     } finally {
       setLoading(false);
     }
@@ -125,6 +125,26 @@ export function useApi() {
     const response = await apiService.parseResume(resumeId);
     setParsedResume(response.data);
     return response.data;
+  };
+
+  const analyzeResume = async (resumeId: string) => {
+    const response = await apiService.analyzeResume(resumeId);
+    return response;
+  };
+
+  const atsAnalysis = async (resumeId: string) => {
+    const response = await apiService.atsAnalysis(resumeId);
+    return response;
+  };
+
+  const matchResumeToJob = async (resumeId: string, jobId: string) => {
+    const response = await apiService.matchResumeToJob(resumeId, jobId);
+    return response;
+  };
+
+  const getParsedResume = async (resumeId: string) => {
+    const response = await apiService.getParsedResume(resumeId);
+    return response;
   };
 
   const setMasterResume = async (resumeId: string) => {
@@ -238,6 +258,37 @@ export function useApi() {
     return response.data;
   };
 
+  // Resume Optimization
+  const optimizeResume = async (resumeId: string, jobId?: string) => {
+    const response = await apiService.optimizeResume(resumeId, jobId);
+    return response.data;
+  };
+
+  const tailorResume = async (resumeId: string, jobId: string) => {
+    const response = await apiService.tailorResume(resumeId, jobId);
+    return response.data;
+  };
+
+  const getResumeVersions = async (resumeId: string) => {
+    const response = await apiService.getResumeVersions(resumeId);
+    return response.data;
+  };
+
+  const createResumeVersion = async (resumeId: string, data: any) => {
+    const response = await apiService.createResumeVersion(resumeId, data);
+    return response.data;
+  };
+
+  const restoreResumeVersion = async (resumeId: string, versionId: string) => {
+    const response = await apiService.restoreResumeVersion(resumeId, versionId);
+    return response.data;
+  };
+
+  const suggestionAction = async (suggestionId: string, action: string) => {
+    const response = await apiService.suggestionAction(suggestionId, action);
+    return response.data;
+  };
+
   const getJobs = async (params?: any) => {
     const response = await apiService.getJobs(params);
     return response.data;
@@ -285,6 +336,10 @@ export function useApi() {
     refetch: fetchData,
     uploadResume,
     parseResume,
+    analyzeResume,
+    atsAnalysis,
+    matchResumeToJob,
+    getParsedResume,
     setMasterResume,
     fetchApplications,
     fetchApplicationStats,
@@ -304,6 +359,12 @@ export function useApi() {
     unsaveJob,
     matchJobs,
     getJobFacets,
+    optimizeResume,
+    tailorResume,
+    getResumeVersions,
+    createResumeVersion,
+    restoreResumeVersion,
+    suggestionAction,
     createProfile,
     updateProfile,
     profileCount: profiles?.length ?? 0,

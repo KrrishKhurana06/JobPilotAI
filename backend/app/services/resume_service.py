@@ -1,21 +1,24 @@
-﻿"""Resume management service for handling PDF and DOCX uploads"""
+﻿"""Resume management service for handling PDF and DOCX uploads with structured parsing"""
 
 from pathlib import Path
-from typing import Optional, Tuple
+from typing import Optional, Tuple, Any
 
 from pydantic import BaseModel, ConfigDict
 from pypdf import PdfReader
 from docx import Document
 from jinja2 import Template
 
+from .resume_parser import parse_resume_structured, ResumeParser
+
 
 class ResumeExtractionResult(BaseModel):
-    """Result of resume text extraction"""
+    """Result of resume text extraction and structured parsing"""
     success: bool
     text: str
     file_type: str
     error: Optional[str] = None
     metadata: dict = {}
+    parsed_data: Optional[Any] = None
 
 
 class ResumeMetadata(BaseModel):
@@ -101,11 +104,18 @@ class ResumeService:
                     error=f"Unsupported file type: {file_extension}"
                 )
 
+            # Parse structured data
+            parse_result = parse_resume_structured(text)
+            structured_dict = None
+            if parse_result.success and parse_result.resume:
+                structured_dict = parse_result.resume.model_dump()
+
             return ResumeExtractionResult(
                 success=True,
                 text=text,
                 file_type=file_type,
-                metadata=metadata
+                metadata=metadata,
+                parsed_data=structured_dict
             )
         except Exception as e:
             return ResumeExtractionResult(

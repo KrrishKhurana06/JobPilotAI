@@ -88,6 +88,7 @@ class MasterResume(Base):
     # Relationships
     user_profile = relationship("UserProfile", back_populates="master_resumes")
     generated_resumes = relationship("GeneratedResume", back_populates="master_resume")
+    versions = relationship("ResumeVersion", back_populates="master_resume", cascade="all, delete-orphan")
 
 
 class JobSource(Base):
@@ -116,6 +117,7 @@ class JobListing(Base):
     title = Column(String(255), nullable=False, index=True)
     company_name = Column(String(255), nullable=False, index=True)
     location = Column(String(255), nullable=True)
+    country = Column(String(10), nullable=True)  # Country code (e.g., "US", "IN", "DE")
     is_remote = Column(Boolean, default=False)
     job_type = Column(String(50), default="full-time")  # full-time, internship, freelance, contract
     description = Column(Text, nullable=False)
@@ -127,6 +129,18 @@ class JobListing(Base):
     match_reasons = Column(JSON, nullable=True)
     status = Column(String(50), default="discovered")  # discovered, saved, blacklisted, active
     created_at = Column(DateTime(timezone=True), default=utc_now)
+    source_name = Column(String(100), nullable=True)  # Source that discovered this job
+    source_metadata = Column(JSON, nullable=True)  # Raw source metadata
+    content_hash = Column(String(255), nullable=True, index=True)  # MD5 hash for dedup
+    skills_required = Column(JSON, nullable=True)  # Required skills list
+    skills_preferred = Column(JSON, nullable=True)  # Preferred skills list
+    salary_min = Column(Integer, nullable=True)  # Minimum salary
+    salary_max = Column(Integer, nullable=True)  # Maximum salary
+    salary_currency = Column(String(10), nullable=True)  # Salary currency code
+    employment_type = Column(String(50), nullable=True)  # full-time, internship, contract, freelance
+    experience_level = Column(String(50), nullable=True)  # entry, mid, senior, etc.
+    work_arrangement = Column(String(50), nullable=True)  # remote, hybrid, onsite
+    discovered_date = Column(DateTime(timezone=True), default=utc_now)  # When discovered
 
     # Relationships
     job_source = relationship("JobSource", back_populates="job_listings")
@@ -284,3 +298,26 @@ class ActivityLog(Base):
     entity_id = Column(String(36), nullable=True)
     details = Column(JSON, nullable=True)
     timestamp = Column(DateTime(timezone=True), default=utc_now, index=True)
+
+
+class ResumeVersion(Base):
+    """14. Resume Versions Entity - versioned resume management for optimization"""
+    __tablename__ = "resume_versions"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    master_resume_id = Column(String(36), ForeignKey("master_resumes.id"), nullable=False)
+    job_id = Column(String(36), ForeignKey("job_listings.id"), nullable=True)  # Associated job for tailored versions
+    name = Column(String(255), nullable=False)  # User-facing version name
+    version_type = Column(String(50), nullable=False, default="manual")  # original, optimized, job_tailored, manual
+    content = Column(JSON, nullable=False)  # Serialized resume content
+    is_active = Column(Boolean, default=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+
+    # Relationships
+    master_resume = relationship("MasterResume", back_populates="versions")
+    job = relationship("JobListing", back_populates="tailored_versions")
+
+
+# Add back-reference to JobListing
+JobListing.tailored_versions = relationship("ResumeVersion", back_populates="job", cascade="all, delete-orphan")

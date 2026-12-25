@@ -1,5 +1,6 @@
 """Job Discovery API Endpoints"""
 
+from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
@@ -455,4 +456,227 @@ async def get_job(job_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Job not found")
 
     return model_to_dict(job)
+
+
+# ---------------------------------------------------------------------------
+# Mission 04: Duplicate detection, expired detection, normalization utilities
+# ---------------------------------------------------------------------------
+
+from ..services.job_normalization import (
+    normalize_company_name,
+    normalize_location,
+    normalize_country,
+    DuplicateDetector,
+    calculate_content_hash,
+    is_expired,
+)
+from pydantic import BaseModel as PydanticBaseModel
+
+
+class JobCompareRequest(PydanticBaseModel):
+    """Two jobs to compare for duplicate detection."""
+    job_a: dict
+    job_b: dict
+
+
+@router.post("/duplicates/check", response_model=dict)
+async def check_duplicate(request: JobCompareRequest):
+    """Check whether two job listings are duplicates (similarity-based)."""
+    detector = DuplicateDetector()
+    is_dup, score, field_scores = detector.is_duplicate(request.job_a, request.job_b)
+    return {
+        "is_duplicate": is_dup,
+        "combined_score": round(score, 4),
+        "field_scores": {k: round(v, 4) for k, v in field_scores.items()},
+    }
+
+
+@router.post("/duplicates/scan", response_model=dict)
+async def scan_duplicates(
+    limit: int = Query(200, le=1000, description="Number of recent jobs to scan"),
+    threshold: float = Query(0.70, ge=0.5, le=1.0, description="Similarity threshold"),
+    db: Session = Depends(get_db),
+):
+    """Scan recently discovered jobs for near-duplicates."""
+    detector = DuplicateDetector(combined_threshold=threshold)
+    jobs = (
+        db.query(JobListing)
+        .order_by(JobListing.discovered_date.desc())
+        .limit(limit)
+        .all()
+    )
+    duplicates = []
+    for i in range(len(jobs)):
+        for j in range(i + 1, len(jobs)):
+            job_a = {
+                "title": jobs[i].title,
+                "company_name": jobs[i].company_name,
+                "description": jobs[i].description or "",
+                "location": jobs[i].location,
+            }
+            job_b = {
+                "title": jobs[j].title,
+                "company_name": jobs[j].company_name,
+                "description": jobs[j].description or "",
+                "location": jobs[j].location,
+            }
+            is_dup, score, _ = detector.is_duplicate(job_a, job_b)
+            if is_dup:
+                duplicates.append({
+                    "job_a": {"id": jobs[i].id, "title": jobs[i].title, "company": jobs[i].company_name, "source": jobs[i].source_name},
+                    "job_b": {"id": jobs[j].id, "title": jobs[j].title, "company": jobs[j].company_name, "source": jobs[j].source_name},
+                    "score": round(score, 4),
+                })
+    return {"scanned": len(jobs), "duplicates_found": len(duplicates), "duplicates": duplicates[:50]}
+
+
+@router.post("/expired/scan", response_model=dict)
+async def scan_expired(
+    max_age_days: int = Query(30, ge=1, le=365, description="Max age in days"),
+    db: Session = Depends(get_db),
+):
+    """Find job listings older than max_age_days."""
+    jobs = (
+        db.query(JobListing)
+        .filter(JobListing.status == "discovered")
+        .all()
+    )
+    expired_ids = []
+    now = datetime.utcnow()
+    for job in jobs:
+        posted = job.posted_at or job.discovered_date
+        if posted:
+            if getattr(posted, "tzinfo", None) is None:
+                posted = posted.replace(tzinfo=timezone.utc)
+            age_days = (now - posted).days
+            if age_days > max_age_days:
+                expired_ids.append({
+                    "id": job.id,
+                    "title": job.title,
+                    "company_name": job.company_name,
+                    "age_days": age_days,
+                })
+    return {"scanned": len(jobs), "expired_count": len(expired_ids), "expired": expired_ids[:100]}
+
+
+# ---------------------------------------------------------------------------
+# Mission 04: Intelligent recommendations using resume data
+# ---------------------------------------------------------------------------
+
+@router.get("/recommendations/{resume_id}", response_model=dict)
+async def recommend_jobs_for_resume(
+    resume_id: str,
+    limit: int = Query(20, le=100),
+    min_score: float = Query(0.0, ge=0.0, le=100.0),
+    db: Session = Depends(get_db),
+):
+    """Generate job recommendations for a resume using the resume-job matching engine."""
+    from ..services.resume_job_matching import ResumeJobMatchingService
+    from ..services.resume_parser import parse_resume
+
+    resume = db.query(MasterResume).filter(MasterResume.id == resume_id).first()
+    if not resume:
+        raise HTTPException(status_code=404, detail="Resume not found")
+
+    # Ensure parsed data exists
+    if not resume.parsed_structured_data and resume.extracted_text:
+        resume.parsed_structured_data = parse_resume(resume.extracted_text)
+        db.commit()
+
+    if not resume.parsed_structured_data:
+        raise HTTPException(status_code=400, detail="Resume has no parsed content")
+
+    matcher = ResumeJobMatchingService(db)
+    jobs = (
+        db.query(JobListing)
+        .filter(JobListing.status == "discovered")
+        .order_by(JobListing.discovered_date.desc())
+        .limit(limit * 3)  # over-fetch to allow score filtering
+        .all()
+    )
+
+    results = []
+    for job in jobs:
+        try:
+            result = matcher.match_resume_to_job(resume_id, job.id)
+        except Exception:
+            continue
+        results.append({
+            "job_id": job.id,
+            "title": job.title,
+            "company_name": job.company_name,
+            "location": job.location,
+            "url": job.url,
+            "source_name": job.source_name,
+            "match_score": result.match_score,
+            "matched_skills": list(result.matched_skills)[:10],
+            "missing_skills": list(result.missing_skills)[:10],
+            "explanation": result.explanation[:5],
+        })
+
+    results.sort(key=lambda r: r["match_score"], reverse=True)
+    if min_score > 0:
+        results = [r for r in results if r["match_score"] >= min_score]
+
+    return {
+        "resume_id": resume_id,
+        "evaluated": len(jobs),
+        "returned": len(results[:limit]),
+        "recommendations": results[:limit],
+    }
+
+
+# ---------------------------------------------------------------------------
+# Mission 04: Discovery automation
+# ---------------------------------------------------------------------------
+
+@router.post("/automation/run", response_model=dict)
+async def run_automated_discovery(
+    limit_per_source: int = Query(100, le=500, description="Max jobs per source"),
+    max_retries: int = Query(2, ge=0, le=5, description="Retries per failing source"),
+    db: Session = Depends(get_db),
+):
+    """Run scheduled discovery across all enabled sources with retries and logging."""
+    from ..services.discovery_automation import DiscoveryAutomationService
+
+    automation = DiscoveryAutomationService(db)
+    report = automation.run_scheduled_discovery(
+        limit_per_source=limit_per_source,
+        max_retries=max_retries,
+    )
+    return report
+
+
+@router.get("/automation/health", response_model=List[dict])
+async def get_automation_health(db: Session = Depends(get_db)):
+    """Health status for every registered job source connector."""
+    from ..services.discovery_automation import DiscoveryAutomationService
+
+    automation = DiscoveryAutomationService(db)
+    return automation.get_source_health_report()
+
+
+@router.get("/automation/logs", response_model=List[dict])
+async def get_automation_logs(
+    limit: int = Query(20, le=100),
+    db: Session = Depends(get_db),
+):
+    """Recent discovery run logs from the activity log."""
+    from ..models.models import ActivityLog
+
+    logs = (
+        db.query(ActivityLog)
+        .filter(ActivityLog.action == "job_discovery_run")
+        .order_by(ActivityLog.timestamp.desc())
+        .limit(limit)
+        .all()
+    )
+    return [
+        {
+            "id": log.id,
+            "timestamp": log.timestamp.isoformat() if log.timestamp else None,
+            "details": log.details,
+        }
+        for log in logs
+    ]
 

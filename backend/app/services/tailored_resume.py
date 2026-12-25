@@ -107,7 +107,10 @@ class TailoredResumeGenerator:
         scored = []
         for exp in experiences:
             score = 0
-            desc = (exp.get("description") or "").lower()
+            desc = exp.get("description") or ""
+            if isinstance(desc, list):
+                desc = " ".join(desc)
+            desc = desc.lower()
             exp_title = (exp.get("title") or "").lower()
             company = (exp.get("company") or "").lower()
 

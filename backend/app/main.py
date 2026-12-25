@@ -15,7 +15,11 @@ from .api import (
     applications_router,
     preferences_router,
     stats_router,
+    automation_router,
 )
+# Import models to ensure all tables are registered
+from .models import connectors  # noqa: F401
+from .models import automation_models  # noqa: F401 - Mission 06 automation models
 from .core.config import settings
 from .database import Base, engine
 
@@ -53,6 +57,7 @@ app.include_router(jobs_router, prefix=f"{settings.API_V1_STR}")
 app.include_router(applications_router, prefix=f"{settings.API_V1_STR}")
 app.include_router(preferences_router)
 app.include_router(stats_router, prefix=f"{settings.API_V1_STR}")
+app.include_router(automation_router, prefix=f"{settings.API_V1_STR}")
 
 
 @app.get("/", tags=["Root"])

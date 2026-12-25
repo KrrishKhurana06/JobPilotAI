@@ -44,7 +44,7 @@ export default function Profile() {
   const fetchProfile = async () => {
     setLoading(true);
     try {
-      const response = await apiService.getProfile();
+      const response = await apiService.getProfiles();
       const profiles = response.data;
 
       if (profiles && profiles.length > 0) {

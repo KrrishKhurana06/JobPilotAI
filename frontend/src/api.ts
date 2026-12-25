@@ -19,11 +19,15 @@ export const apiService = {
   // Resume API
   getResumes: (params?: any) => api.get('/resumes/', { params }),
   getResumeById: (id: string) => api.get(`/resumes/${id}`),
+  getParsedResume: (id: string) => api.get(`/resumes/${id}/parsed`),
   uploadResume: (formData: FormData) => api.post('/resumes/upload', formData, {
     headers: { 'Content-Type': 'multipart/form-data' }
   }),
   deleteResume: (id: string) => api.delete(`/resumes/${id}`),
   parseResume: (id: string) => api.get(`/resumes/${id}/parse`),
+  analyzeResume: (id: string) => api.get(`/resumes/${id}/analysis`),
+  atsAnalysis: (id: string) => api.get(`/resumes/${id}/ats`),
+  matchResumeToJob: (resumeId: string, jobId: string) => api.post(`/resumes/${resumeId}/match/${jobId}`),
   setMasterResume: (id: string) => api.post(`/resumes/${id}/set-master`),
   generateCoverLetter: (resumeId: string, jobId: string) => api.post(`/resumes/${resumeId}/generate-cover-letter/${jobId}`),
   generateTailoredResume: (resumeId: string, jobId: string) => api.post(`/resumes/${resumeId}/generate-tailored/${jobId}`),
@@ -60,6 +64,52 @@ export const apiService = {
   getJobStats: () => api.get('/api/v1/dashboard/stats'),
   getHealth: () => api.get('/api/v1/health'),
   getOpenApi: () => api.get('/api/v1/openapi.json'),
+
+  // Resume Optimization API
+  optimizeResume: (resumeId: string, jobId?: string) =>
+    api.post('/resumes/optimize', { resume_id: resumeId, job_id: jobId || null }),
+  tailorResume: (resumeId: string, jobId: string) =>
+    api.post(`/resumes/${resumeId}/tailor/${jobId}`),
+  getResumeVersions: (resumeId: string) => api.get(`/resumes/${resumeId}/versions`),
+  createResumeVersion: (resumeId: string, data: any) =>
+    api.post(`/resumes/${resumeId}/versions`, data),
+  restoreResumeVersion: (resumeId: string, versionId: string) =>
+    api.post(`/resumes/${resumeId}/versions/${versionId}/restore`),
+  suggestionAction: (suggestionId: string, action: string) =>
+    api.post(`/resumes/suggestions/${suggestionId}/action`, {
+      suggestion_id: suggestionId,
+      action,
+    }),
+
+  // Job Discovery Intelligence API (Mission 04)
+  scanDuplicates: (limit?: number, threshold?: number) =>
+    api.post('/api/v1/jobs/duplicates/scan', null, {
+      params: { limit: limit || 200, threshold: threshold || 0.7 }
+    }),
+  checkDuplicate: (jobA: any, jobB: any) =>
+    api.post('/api/v1/jobs/duplicates/check', { job_a: jobA, job_b: jobB }),
+  scanExpired: (maxAgeDays?: number) =>
+    api.post('/api/v1/jobs/expired/scan', null, {
+      params: { max_age_days: maxAgeDays || 30 }
+    }),
+  getJobRecommendations: (resumeId: string, limit?: number, minScore?: number) =>
+    api.get(`/api/v1/jobs/recommendations/${resumeId}`, {
+      params: { limit: limit || 20, min_score: minScore || 0 }
+    }),
+  runAutomatedDiscovery: (limitPerSource?: number, maxRetries?: number) =>
+    api.post('/api/v1/jobs/automation/run', null, {
+      params: { limit_per_source: limitPerSource || 100, max_retries: maxRetries ?? 2 }
+    }),
+  getAutomationHealth: () => api.get('/api/v1/jobs/automation/health'),
+  getAutomationLogs: (limit?: number) =>
+    api.get('/api/v1/jobs/automation/logs', { params: { limit: limit || 20 } }),
+
+  // Preferences API
+  getPreferences: (userId: string) => api.get(`/preferences/${userId}`),
+  createPreferences: (userId: string, data: any) => api.post('/preferences/', data, {
+    params: { user_id: userId }
+  }),
+  updatePreferences: (userId: string, data: any) => api.put(`/preferences/${userId}`, data),
 };
 
 export default api;

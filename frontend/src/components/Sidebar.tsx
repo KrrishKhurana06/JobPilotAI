@@ -1,6 +1,6 @@
 ﻿import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, FileText, Users, Briefcase, Settings, ClipboardText } from 'lucide-react';
+import { LayoutDashboard, FileText, Users, Briefcase, Settings, Copy, BarChart, Sliders } from 'lucide-react';
 
 interface NavItem {
   name: string;
@@ -12,9 +12,11 @@ const navItems: NavItem[] = [
   { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard className="h-5 w-5" /> },
   { name: 'Job Discovery', path: '/jobs', icon: <Briefcase className="h-5 w-5" /> },
   { name: 'Resumes', path: '/resumes', icon: <FileText className="h-5 w-5" /> },
+  { name: 'Resume Analysis', path: '/resumes/analysis', icon: <BarChart className="h-5 w-5" /> },
+  { name: 'Resume Optimization', path: '/resumes/optimization', icon: <Sliders className="h-5 w-5" /> },
   { name: 'Profile', path: '/profile', icon: <Users className="h-5 w-5" /> },
-  { name: 'Preferences', path: '/preferences', icon: <ClipboardText className="h-5 w-5" /> },
-  { name: 'Applications', path: '/applications', icon: <ClipboardText className="h-5 w-5" /> },
+  { name: 'Preferences', path: '/preferences', icon: <Copy className="h-5 w-5" /> },
+  { name: 'Applications', path: '/applications', icon: <Copy className="h-5 w-5" /> },
   { name: 'HR Contacts', path: '/contacts', icon: <Users className="h-5 w-5" /> },
   { name: 'Settings', path: '/settings', icon: <Settings className="h-5 w-5" /> },
 ];

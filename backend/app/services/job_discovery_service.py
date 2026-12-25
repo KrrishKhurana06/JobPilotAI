@@ -11,6 +11,15 @@ from ..database import Base
 from ..models.models import JobSource, JobListing
 from .connectors import ConnectorRegistry
 from ..schemas.connector_schemas import JobListingNormalized, JobSourceConfigRead
+from .job_normalization import (
+    normalize_company_name,
+    normalize_location,
+    normalize_country,
+    DuplicateDetector,
+    calculate_content_hash,
+    is_expired,
+    mark_expired_jobs,
+)
 
 
 def generate_uuid() -> str:
@@ -52,6 +61,7 @@ class JobDiscoveryService:
 
     def __init__(self, db: Session):
         self.db = db
+        self.duplicate_detector = DuplicateDetector()
 
     def discover_from_source(
         self,
@@ -150,19 +160,43 @@ class JobDiscoveryService:
         Persist a normalized job to the database.
         Returns True if added, False if duplicate (already exists).
         """
-        # MD5 content hash for deduplication - formula mirrors
-        # BaseConnector.calculate_content_hash so hashes stay compatible.
-        import hashlib
-        content = f"{job.title}|{job.company_name}|{job.location}|{job.description}"
-        content_hash = hashlib.md5(content.encode()).hexdigest()
+        job_dict = job.model_dump()
 
-        # Check if job already exists (duplicate detection)
+        # Normalize fields for comparison
+        job_dict["company_name_normalized"] = normalize_company_name(job.company_name)
+        job_dict["location_normalized"] = normalize_location(job.location)
+        job_dict["country_normalized"] = normalize_country(job.country)
+
+        # MD5 content hash for exact duplicate detection
+        content_hash = calculate_content_hash(job_dict)
+
+        # Check if job already exists by exact content hash
         existing = self.db.query(JobListing).filter(
             JobListing.content_hash == content_hash
         ).first()
 
         if existing:
-            return False  # Duplicate
+            return False  # Exact duplicate
+
+        # Similarity-based duplicate detection against recent jobs
+        recent_jobs = (
+            self.db.query(JobListing)
+            .order_by(JobListing.discovered_date.desc())
+            .limit(200)
+            .all()
+        )
+        for existing_job in recent_jobs:
+            existing_dict = {
+                "title": existing_job.title,
+                "company_name": existing_job.company_name,
+                "description": existing_job.description or "",
+                "location": existing_job.location,
+            }
+            is_dup, score, field_scores = self.duplicate_detector.is_duplicate(
+                job_dict, existing_dict
+            )
+            if is_dup:
+                return False  # Similar duplicate
 
         # Convert to database model
         db_job = JobListing(

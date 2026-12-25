@@ -7,6 +7,7 @@ from .jobs import router as jobs_router
 from .applications import router as applications_router
 from .preferences import router as preferences_router
 from .stats import router as stats_router
+from .automation_router import router as automation_router
 
 __all__ = [
     "health_router",
@@ -16,4 +17,5 @@ __all__ = [
     "applications_router",
     "preferences_router",
     "stats_router",
+    "automation_router",
 ]

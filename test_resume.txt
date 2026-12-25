@@ -1,0 +1,57 @@
+John Smith
+john.smith@email.com | +1-555-123-4567 | San Francisco, CA
+
+Senior Software Engineer
+
+With 8+ years of experience building scalable web applications and leading engineering teams to deliver innovative solutions. Passionate about artificial intelligence, distributed systems, and cloud-native architectures.
+
+EDUCATION
+-----------
+Master of Science in Computer Science
+Stanford University, Stanford, CA
+2012-2014
+
+Bachelor of Science in Computer Engineering
+University of California, Berkeley, CA
+2008-2012
+
+PROFESSIONAL EXPERENCE
+----------------------
+Senior Software Engineer | TechCorp Inc. | San Francisco, CA | Jan 2018 - Present
+- Lead a team of 5 engineers building a real-time analytics platform serving 1M+ daily users
+- Architected and deployed microservices using Python, FastAPI, and PostgreSQL on AWS
+- Implemented CI/CD pipelines with GitHub Actions, Docker, and Kubernetes
+- Reduced response times by 40% through caching and query optimization
+- Mentored junior engineers and conducted technical interviews
+
+Software Engineer | InnovateStartup | San Francisco, CA | Jun 2014 - Dec 2017
+- Developed full-stack applications using Django, React, and PostgreSQL
+- Built RESTful APIs serving mobile and web clients
+- Implemented automated testing achieving 90% code coverage
+- Collaborated with product and design teams to ship features
+
+TECHNICAL SKILLS
+----------------
+Programming: Python, JavaScript, TypeScript, Go, SQL
+Frameworks: Django, FastAPI, React, Node.js, Express
+Databases: PostgreSQL, MongoDB, Redis, DynamoDB
+Cloud: AWS (EC2, S3, Lambda, RDS, ECS), Docker, Kubernetes
+DevOps: CI/CD, GitHub Actions, Terraform, Ansible
+Tools: Git, Jupyter, Pandas, NumPy, Scikit-learn, TensorFlow
+
+PROJECTS
+--------
+Open Source Contributor | Various | 2015-Present
+- Contributed to Django REST Framework, adding authentication improvements
+- Created open-source tools for data visualization
+
+Personal AI Project | GitHub: github.com/johnsmith/ai-tools | 2020
+- Built a machine learning pipeline for predictive analytics
+- Used Python, Pandas, Scikit-learn, and TensorFlow
+
+CERTIFICATIONS
+--------------
+AWS Certified Solutions Architect - Associate
+Google Cloud Professional Data Engineer
+Certified Kubernetes Administrator (CKA)
+

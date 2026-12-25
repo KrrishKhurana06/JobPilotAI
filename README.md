@@ -1,4 +1,4 @@
-﻿# JobPilot AI
+# JobPilot AI
 
 ## AI-Powered Job Application Assistant
 
@@ -67,28 +67,29 @@ Key variables:
 
 ```
 JobPilotAI/
-â”œâ”€â”€ backend/
-â”‚   â”œâ”€â”€ app/
-â”‚   â”‚   â”œâ”€â”€ api/           # API routers
-â”‚   â”‚   â”œâ”€â”€ core/          # Configuration
-â”‚   â”‚   â”œâ”€â”€ database/      # Database setup
-â”‚   â”‚   â”œâ”€â”€ models/        # SQLAlchemy models
-â”‚   â”‚   â”œâ”€â”€ schemas/       # Pydantic schemas
-â”‚   â”‚   â”œâ”€â”€ services/      # Business logic
-â”‚   â”‚   â””â”€â”€ main.py        # FastAPI app
-â”‚   â””â”€â”€ tests/
-â”œâ”€â”€ frontend/
-â”‚   â”œâ”€â”€ src/
-â”‚   â”œâ”€â”€ index.html
-â”‚   â””â”€â”€ package.json
-â”œâ”€â”€ ai_engine/             # AI provider integrations
-â”œâ”€â”€ storage/
-â”‚   â”œâ”€â”€ uploads/           # Resume uploads
-â”‚   â””â”€â”€ generated/         # Generated documents
-â”œâ”€â”€ docs/
-â””â”€â”€ README.md
+├── backend/
+│   ├── app/
+│   │   ├── api/           # API routers
+│   │   ├── core/          # Configuration
+│   │   ├── database/      # Database setup
+│   │   ├── models/        # SQLAlchemy models
+│   │   ├── schemas/       # Pydantic schemas
+│   │   ├── services/      # Business logic
+│   │   └── main.py        # FastAPI app
+│   └── tests/
+├── frontend/
+│   ├── src/
+│   ├── index.html
+│   └── package.json
+├── ai_engine/             # AI provider integrations
+├── storage/
+│   ├── uploads/           # Resume uploads
+│   └── generated/         # Generated documents
+├── docs/
+└── README.md
 ```
 
 ### License
 
 This project is licensed under the MIT License.
+
