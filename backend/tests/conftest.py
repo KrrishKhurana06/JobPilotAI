@@ -46,6 +46,10 @@ def assert_all_extension_tables_exist():
         "generated_resumes", "cover_letters", "email_messages", "follow_ups",
         "activity_logs", "job_source_configs", "job_content_hashes",
         "connector_configs", "resume_versions",
+        # Mission 06 - Automation tables
+        "automation_batches", "automation_tasks", "automation_queue",
+        "application_automations", "email_integrations", "email_message_cache",
+        "automation_logs", "form_templates",
     ]
     with engine.connect() as conn:
         rows = conn.execute(text("SELECT name FROM sqlite_master WHERE type='table'"))

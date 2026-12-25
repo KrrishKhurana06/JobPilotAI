@@ -158,7 +158,7 @@ class AutomationQueue(Base):
     __tablename__ = "automation_queue"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
-    task_id = Column(String(36), unique=True, nullable=False, index=True)
+    task_id = Column(String(36), ForeignKey("automation_tasks.id"), nullable=False, unique=True, index=True)
     queue_position = Column(Integer, nullable=False)
     queued_at = Column(DateTime(timezone=True), default=utc_now)
     run_after = Column(DateTime(timezone=True), nullable=True)
