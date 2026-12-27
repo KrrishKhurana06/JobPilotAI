@@ -110,6 +110,53 @@ export const apiService = {
     params: { user_id: userId }
   }),
   updatePreferences: (userId: string, data: any) => api.put(`/preferences/${userId}`, data),
+
+  // Career Copilot API (Mission 07)
+  getProfileCompleteness: (userId: string) => api.get(`/api/v1/career-copilot/profile-completeness?user_id=${userId}`),
+  getCareerMilestones: (timeframe: string) => api.get(`/api/v1/career-copilot/milestones?timeframe=${timeframe}`),
+  getProfileSummary: (userId: string) => api.get(`/api/v1/career-copilot/profile-summary?user_id=${userId}`),
+  getCareerRoadmap: (userId: string) => api.get(`/api/v1/career-copilot/roadmap?user_id=${userId}`),
+  getSkillGapDashboard: (userId: string) => api.get(`/api/v1/career-copilot/skill-gap?user_id=${userId}`),
+  getJobMatchInsights: (userId: string) => api.get(`/api/v1/career-copilot/job-match-insights?user_id=${userId}`),
+  getCareerCopilotChat: (userId: string) => api.get(`/api/v1/career-copilot/chat?user_id=${userId}`),
+
+  // Interview Intelligence API (Mission 08)
+  createInterviewSession: (data: {
+    user_profile_id: string,
+    title?: string,
+    interview_type?: string,
+    difficulty?: string,
+    question_count?: number,
+    duration_minutes?: number,
+    technical_focus?: boolean,
+    job_listing_id?: string,
+  }) => api.post('/api/v1/interview/sessions/', data),
+  getInterviewSessions: (user_profile_id: string, status?: string) =>
+    api.get('/api/v1/interview/sessions/', { params: { user_profile_id, status } }),
+  getInterviewSession: (session_id: string, user_profile_id: string) =>
+    api.get('/api/v1/interview/sessions/{session_id}', { params: { session_id, user_profile_id } }),
+  startInterviewSession: (session_id: string, user_profile_id: string) =>
+    api.post('/api/v1/interview/sessions/{session_id}/start', { session_id, user_profile_id }),
+  getNextInterviewQuestion: (session_id: string, user_profile_id: string, current_order?: number) =>
+    api.post('/api/v1/interview/sessions/{session_id}/questions', { session_id, user_profile_id, current_order }),
+  submitInterviewAnswer: (session_id: string, user_profile_id: string, question_id: string, answer_text: string) =>
+    api.post('/api/v1/interview/sessions/{session_id}/answers', { session_id, user_profile_id, question_id, answer_text }),
+  evaluateInterviewAnswer: (session_id: string, user_profile_id: string, answer_id: string) =>
+    api.post('/api/v1/interview/sessions/{session_id}/evaluate', { session_id, user_profile_id, answer_id }),
+  completeInterviewSession: (session_id: string, user_profile_id: string) =>
+    api.post('/api/v1/interview/sessions/{session_id}/complete', { session_id, user_profile_id }),
+  getInterviewAnalytics: (session_id: string, user_profile_id: string) =>
+    api.get('/api/v1/interview/sessions/{session_id}/analytics', { params: { session_id, user_profile_id } }),
+  getInterviewPreparationPlan: (session_id: string, user_profile_id: string) =>
+    api.get('/api/v1/interview/sessions/{session_id}/preparation-plan', { params: { session_id, user_profile_id } }),
+  
+  // Command Center API (Mission 09)
+  getDashboardSummary: (userId: string) => api.get(`/v1/command-center/dashboard/${userId}`),
+  pipelineOverview: (userId: string) => api.get(`/v1/command-center/pipeline/${userId}`),
+  calendarEvents: (userId: string) => api.get(`/v1/command-center/calendar/${userId}`),
+  notifications: (userId: string, limit?: number) => api.get(`/v1/command-center/notifications/${userId}`, { params: { limit } }),
+  activityFeed: (userId: string, limit?: number) => api.get(`/v1/command-center/activity/${userId}`, { params: { limit } }),
+  aiRecommendations: (userId: string) => api.get(`/v1/command-center/recommendations/${userId}`),
 };
 
 export default api;
