@@ -448,7 +448,7 @@ def test_suggestion_action_invalid_action():
 
     client = TestClient(app)
     response = client.post(
-        "/resumes/suggestions/some-id/action",
+        "/api/v1/resumes/suggestions/some-id/action",
         json={"suggestion_id": "some-id", "action": "invalid"},
     )
     assert response.status_code == 422
