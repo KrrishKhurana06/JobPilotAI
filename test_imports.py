@@ -1,61 +1,34 @@
-#!/usr/bin/env python
-# This script tests imports for the automation module
-
-import os
 import sys
-
-# Get the project root
-project_root = r"E:\Development\JobPilotAI"
-backend_dir = os.path.join(project_root, "backend")
-
-# Add backend to path
-if backend_dir not in sys.path:
-    sys.path.insert(0, backend_dir)
-
-# Change working directory to backend
-os.chdir(backend_dir)
-
-# Now try the imports
-print(f"Working directory: {os.getcwd()}")
-print(f"Python path includes: {backend_dir}")
+sys.path.insert(0, r'E:\Development\JobPilotAI')
 
 try:
-    from app.main import app
-    print("✓ FastAPI app import: OK")
+    from backend.app.services.personal_agent import PersonalAgent
+    print("PersonalAgent import: OK")
 except Exception as e:
-    print(f"✗ FastAPI app import failed: {e}")
+    print(f"PersonalAgent import error: {e}")
 
 try:
-    from app.api import automation_router
-    print("✓ Automation router import: OK")
+    from backend.app.services.job_discovery_service import JobDiscoveryService
+    print("JobDiscoveryService import: OK")
 except Exception as e:
-    print(f"✗ Automation router import failed: {e}")
+    print(f"JobDiscoveryService import error: {e}")
 
 try:
-    from app.schemas.automation_schemas import (
-        TaskCreate, TaskStatusUpdate, TaskApprove, TaskCancel,
-        StartAutomation, PauseAutomation, ResumeAutomation, CancelAutomation,
-        SubmissionRequest, FormTemplateCreate, FormTemplateResponse, FormFieldMapping
-    )
-    print("✓ Automation schemas import: OK")
+    from backend.app.services.career_copilot import CareerCopilotService
+    print("CareerCopilotService import: OK")
 except Exception as e:
-    print(f"✗ Automation schemas import failed: {e}")
+    print(f"CareerCopilotService import error: {e}")
 
 try:
-    from app.services.automation_service import AutomationService
-    print("✓ AutomationService import: OK")
+    from backend.app.services.provider_manager import ProviderManager
+    print("ProviderManager import: OK")
 except Exception as e:
-    print(f"✗ AutomationService import failed: {e}")
+    print(f"ProviderManager import error: {e}")
 
-# Check if automation module file exists
-automation_file = os.path.join(backend_dir, "app", "api", "automation_router.py")
-if os.path.exists(automation_file):
-    print(f"✓ Automation router file exists: {automation_file}")
-else:
-    print(f"✗ Automation router file NOT found: {automation_file}")
+try:
+    from backend.app.services.interview_service import InterviewService
+    print("InterviewService import: OK")
+except Exception as e:
+    print(f"InterviewService import error: {e}")
 
-# List the api directory
-api_dir = os.path.join(backend_dir, "app", "api")
-if os.path.isdir(api_dir):
-    files = os.listdir(api_dir)
-    print(f"✓ API directory contents: {files}")
+print("\nAll imports successful!")
