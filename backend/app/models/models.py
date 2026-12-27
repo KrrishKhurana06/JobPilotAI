@@ -29,9 +29,11 @@ class UserProfile(Base):
     id = Column(String(36), primary_key=True, default=generate_uuid)
     full_name = Column(String(255), nullable=False)
     email = Column(String(255), nullable=False, unique=True, index=True)
+    hashed_password = Column(String(255), nullable=True)
+    is_active = Column(Boolean, default=True)
     phone = Column(String(50), nullable=True)
     location = Column(String(255), nullable=True)  # e.g., "Bangalore, India" or "Remote"
-    headline = Column(String(255), nullable=True)  # e.g., "Full Stack Developer & AI Enthusiast"
+    headline = Column(String(255), nullable=True)  # e.g. "Full Stack Developer & AI Enthusiast"
     bio = Column(Text, nullable=True)
     linkedin_url = Column(String(500), nullable=True)
     github_url = Column(String(500), nullable=True)
@@ -45,6 +47,9 @@ class UserProfile(Base):
     preferences = relationship("JobPreferences", back_populates="user_profile", uselist=False, cascade="all, delete-orphan")
     master_resumes = relationship("MasterResume", back_populates="user_profile", cascade="all, delete-orphan")
     applications = relationship("Application", back_populates="user_profile", cascade="all, delete-orphan")
+    interview_sessions = relationship("InterviewSession", back_populates="user_profile", cascade="all, delete-orphan")
+    answers = relationship("InterviewAnswer", back_populates="user_profile", cascade="all, delete-orphan")
+    preparation_plans = relationship("InterviewPreparationPlan", back_populates="user_profile", cascade="all, delete-orphan")
 
 
 class JobPreferences(Base):
@@ -145,7 +150,9 @@ class JobListing(Base):
     # Relationships
     job_source = relationship("JobSource", back_populates="job_listings")
     applications = relationship("Application", back_populates="job_listing", cascade="all, delete-orphan")
-    hr_contacts = relationship("HRContact", back_populates="job_listing")
+    hr_contacts = relationship("HRContact", back_populates="job_listing", cascade="all, delete-orphan")
+    interview_sessions = relationship("InterviewSession", back_populates="job_listing", cascade="all, delete-orphan")
+    resume_versions = relationship("ResumeVersion", back_populates="job", cascade="all, delete-orphan")
 
 
 class HRContact(Base):
@@ -280,6 +287,7 @@ class FollowUp(Base):
     scheduled_for = Column(DateTime(timezone=True), nullable=False)
     status = Column(String(50), default="pending")  # pending, executed, cancelled, skipped
     reminder_notes = Column(Text, nullable=True)
+    read = Column(Boolean, default=False)
     executed_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), default=utc_now)
 
@@ -316,8 +324,4 @@ class ResumeVersion(Base):
 
     # Relationships
     master_resume = relationship("MasterResume", back_populates="versions")
-    job = relationship("JobListing", back_populates="tailored_versions")
-
-
-# Add back-reference to JobListing
-JobListing.tailored_versions = relationship("ResumeVersion", back_populates="job", cascade="all, delete-orphan")
+    job = relationship("JobListing", back_populates="resume_versions")
