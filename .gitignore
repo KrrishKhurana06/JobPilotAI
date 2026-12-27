@@ -59,3 +59,33 @@ secrets/
 frontend/postcss.config.cjs.new
 backend/tests/reset_db.py
 
+# Local working artifacts: session scripts, one-off reports, captured outputs.
+# These are process scratch files, not project source; they stay local.
+*.bak
+*.backup
+*.backup.*
+local_artifacts/
+
+# Captured tool output and route inventories regenerated on demand
+*_output.txt
+route_inventory.txt
+backend_inventory.txt
+.openapi_paths.txt
+
+# Local-only archives and generated API specs
+jobpilot-ai-frontend-implementation.zip
+openapi.json
+
+# Local working artifacts (session scripts, reports, outputs) — never push
+local_artifacts/
+
+# Database backups and snapshots contain real user data
+storage/*.backup
+storage/*.backup.*
+storage/*.test_backup
+*.db.backup
+*.db.backup.*
+
+# Local-only archives and generated API specs
+jobpilot-ai-frontend-implementation.zip
+
