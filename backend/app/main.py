@@ -19,6 +19,10 @@ from .api import (
     career_profile_router,
     skill_gap_router,
     recommendations_router,
+    command_center_router,
+    interview_router,
+    job_alerts_router,
+    auth_router,
 )
 # Import models to ensure all tables are registered
 from .models import connectors  # noqa: F401
@@ -42,11 +46,20 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
-# Configure CORS
+# Configure CORS - use specific origins from settings, not wildcard
 if settings.BACKEND_CORS_ORIGINS:
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"] if settings.DEBUG else settings.BACKEND_CORS_ORIGINS,
+        allow_origins=list(settings.BACKEND_CORS_ORIGINS),
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+else:
+    # Fallback for development - restrict in production
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:5173", "http://localhost:3000"],
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -55,7 +68,7 @@ if settings.BACKEND_CORS_ORIGINS:
 # Include routers
 app.include_router(health_router, prefix=f"{settings.API_V1_STR}")
 app.include_router(profiles_router)
-app.include_router(resume_router)
+app.include_router(resume_router, prefix=f"{settings.API_V1_STR}")
 app.include_router(jobs_router, prefix=f"{settings.API_V1_STR}")
 app.include_router(applications_router, prefix=f"{settings.API_V1_STR}")
 app.include_router(preferences_router)
@@ -64,6 +77,10 @@ app.include_router(automation_router, prefix=f"{settings.API_V1_STR}")
 app.include_router(career_profile_router, prefix=f"{settings.API_V1_STR}")
 app.include_router(skill_gap_router, prefix=f"{settings.API_V1_STR}")
 app.include_router(recommendations_router, prefix=f"{settings.API_V1_STR}")
+app.include_router(command_center_router, prefix=f"{settings.API_V1_STR}")
+app.include_router(interview_router, prefix=f"{settings.API_V1_STR}")
+app.include_router(job_alerts_router, prefix=f"{settings.API_V1_STR}")
+app.include_router(auth_router, prefix=f"{settings.API_V1_STR}")
 
 
 @app.get("/", tags=["Root"])
