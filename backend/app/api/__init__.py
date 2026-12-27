@@ -11,6 +11,12 @@ from .automation_router import router as automation_router
 from .career_profile_router import router as career_profile_router
 from .skill_gap_router import router as skill_gap_router
 from .recommendations_router import router as recommendations_router
+from .command_center_router import router as command_center_router
+from .interview_router import router as interview_router
+from .job_alerts_router import router as job_alerts_router
+
+# Auth router - import from auth module and create separate router
+from ..auth import router as auth_router
 
 __all__ = [
     "health_router",
@@ -24,4 +30,8 @@ __all__ = [
     "career_profile_router",
     "skill_gap_router",
     "recommendations_router",
+    "command_center_router",
+    "interview_router",
+    "job_alerts_router",
+    "auth_router",
 ]
