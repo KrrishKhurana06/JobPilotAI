@@ -132,10 +132,10 @@ async def get_current_active_user(current_user: UserProfile = Depends(get_curren
 
 from fastapi import APIRouter
 
-router = APIRouter()
+router = APIRouter(prefix="/auth")
 
 
-@router.post("/auth/register", tags=["auth"], summary="Register new user")
+@router.post("/register", tags=["auth"], summary="Register new user")
 async def register(user_data: Dict[str, Any], db: Session = Depends(get_db)):
     """Register a new user with password hashing."""
     email = user_data.get("email")
@@ -192,7 +192,7 @@ async def register(user_data: Dict[str, Any], db: Session = Depends(get_db)):
     return {"message": "User registered successfully", "user_id": user.id}
 
 
-@router.post("/auth/login", tags=["auth"], summary="User login")
+@router.post("/login", tags=["auth"], summary="User login")
 async def login(form_data: Dict[str, Any], db: Session = Depends(get_db)):
     """Login and receive JWT access token."""
     email = form_data.get("email")
@@ -233,7 +233,7 @@ async def login(form_data: Dict[str, Any], db: Session = Depends(get_db)):
     return {"access_token": access_token, "token_type": "bearer"}
 
 
-@router.get("/auth/me", tags=["auth"], summary="Get current user")
+@router.get("/me", tags=["auth"], summary="Get current user")
 async def read_current_user(current_user: UserProfile = Depends(get_current_user)):
     """Get the current authenticated user's profile."""
     return {

@@ -67,7 +67,7 @@ function AuthLayout({ title, subtitle, children, footer }: { title: string; subt
 function errorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.isNetwork) return "The JobPilot AI backend cannot be reached. Check the API base URL and try again.";
-    if (err.status === 401 || err.status === 400) return "Those credentials don’t match an account. Check the email and password.";
+    if (err.status === 401 || err.status === 400) return "Those credentials don't match an account. Check the email and password.";
     return err.message;
   }
   return "Something went wrong. Please try again.";
@@ -179,6 +179,7 @@ export function RegisterPage() {
   const [form, setForm] = useState({ name: "", email: "", password: "", confirm: "" });
   const [touched, setTouched] = useState(false);
   const reg = useAction((input: { email: string; password: string; full_name?: string }) => register(input));
+  const support = useEndpointSupport(ENDPOINTS.register);
 
   if (status === "authenticated") return <Navigate to={user?.onboarding_completed === false ? "/onboarding" : "/"} replace />;
 
@@ -214,28 +215,38 @@ export function RegisterPage() {
         </div>
       }
     >
-      <form onSubmit={submit} noValidate className="space-y-5">
-        <FormField label="Full name" htmlFor="reg-name" hint="Optional. Shown in your workspace and on exports.">
-          <Input id="reg-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="name" autoFocus />
-        </FormField>
-        <FormField label="Email" htmlFor="reg-email" required error={touched ? errors.email : null}>
-          <Input id="reg-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" aria-invalid={touched && errors.email ? true : undefined} />
-        </FormField>
-        <FormField label="Password" htmlFor="reg-password" required hint="At least 8 characters." error={touched ? errors.password : null}>
-          <PasswordInput id="reg-password" value={form.password} onChange={(v) => setForm({ ...form, password: v })} autoComplete="new-password" invalid={touched && Boolean(errors.password)} />
-        </FormField>
-        <FormField label="Confirm password" htmlFor="reg-confirm" required error={touched ? errors.confirm : null}>
-          <PasswordInput id="reg-confirm" value={form.confirm} onChange={(v) => setForm({ ...form, confirm: v })} autoComplete="new-password" invalid={touched && Boolean(errors.confirm)} />
-        </FormField>
-        {reg.error ? (
-          <div role="alert" className="rounded-lg border border-danger/25 bg-danger-soft px-4 py-3 text-sm text-danger">
-            {reg.error instanceof ApiError && reg.error.status === 409 ? "An account with this email already exists." : errorMessage(reg.error)}
-          </div>
-        ) : null}
-        <Button type="submit" variant="primary" size="lg" block loading={reg.pending}>
-          Create account
-        </Button>
-      </form>
+      {support === "unsupported" ? (
+        <div className="rounded-xl border bg-paper">
+          <p className="text-sm text-mist">
+            Registration is not exposed by the connected backend. Please contact support.
+          </p>
+        </div>
+      ) : (
+        <>
+          <form onSubmit={submit} noValidate className="space-y-5">
+            <FormField label="Full name" htmlFor="reg-name" hint="Optional. Shown in your workspace and on exports.">
+              <Input id="reg-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="name" autoFocus />
+            </FormField>
+            <FormField label="Email" htmlFor="reg-email" required error={touched ? errors.email : null}>
+              <Input id="reg-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" aria-invalid={touched && errors.email ? true : undefined} />
+            </FormField>
+            <FormField label="Password" htmlFor="reg-password" required hint="At least 8 characters." error={touched ? errors.password : null}>
+              <PasswordInput id="reg-password" value={form.password} onChange={(v) => setForm({ ...form, password: v })} autoComplete="new-password" invalid={touched && Boolean(errors.password)} />
+            </FormField>
+            <FormField label="Confirm password" htmlFor="reg-confirm" required error={touched ? errors.confirm : null}>
+              <PasswordInput id="reg-confirm" value={form.confirm} onChange={(v) => setForm({ ...form, confirm: v })} autoComplete="new-password" invalid={touched && Boolean(errors.confirm)} />
+            </FormField>
+            {reg.error instanceof ApiError && reg.error.status === 409 ? (
+              <div role="alert" className="rounded-lg border border-danger/25 bg-danger-soft px-4 py-3 text-sm text-danger">
+                An account with this email already exists.
+              </div>
+            ) : null}
+            <Button type="submit" variant="primary" size="lg" block loading={reg.pending}>
+              Create account
+            </Button>
+          </form>
+        </>
+      )}
     </AuthLayout>
   );
 }

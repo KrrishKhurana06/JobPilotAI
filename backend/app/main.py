@@ -23,6 +23,8 @@ from .api import (
     interview_router,
     job_alerts_router,
     auth_router,
+    # NEW: Mission 12 Personal Agent
+    personal_agent_router,
 )
 # Import models to ensure all tables are registered
 from .models import connectors  # noqa: F401
@@ -81,7 +83,7 @@ app.include_router(command_center_router, prefix=f"{settings.API_V1_STR}")
 app.include_router(interview_router, prefix=f"{settings.API_V1_STR}")
 app.include_router(job_alerts_router, prefix=f"{settings.API_V1_STR}")
 app.include_router(auth_router, prefix=f"{settings.API_V1_STR}")
-
+app.include_router(personal_agent_router, prefix=f"{settings.API_V1_STR}")
 
 @app.get("/", tags=["Root"])
 async def read_root():

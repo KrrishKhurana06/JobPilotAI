@@ -18,6 +18,9 @@ from .job_alerts_router import router as job_alerts_router
 # Auth router - import from auth module and create separate router
 from ..auth import router as auth_router
 
+# NEW: Mission 12 Personal Agent router
+from .personal_agent_router import router as personal_agent_router
+
 __all__ = [
     "health_router",
     "resume_router",
@@ -34,4 +37,5 @@ __all__ = [
     "interview_router",
     "job_alerts_router",
     "auth_router",
+    "personal_agent_router",
 ]

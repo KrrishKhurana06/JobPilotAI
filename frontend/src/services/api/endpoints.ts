@@ -62,6 +62,7 @@ const e = (method: HttpMethod, path: string): EndpointSpec => ({ method, path })
 
 export const ENDPOINTS = {
   // Foundation / auth
+  // Using Option A convention: base URL http://127.0.0.1:8000, paths with /api/v1 prefix
   register: e("POST", "/api/v1/auth/register"),
   login: e("POST", "/api/v1/auth/login"),
   logout: e("POST", "/api/v1/auth/logout"),
