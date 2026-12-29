@@ -86,7 +86,8 @@ function PracticePanel({ sessions, initialSessionId }: { sessions: InterviewSess
   const [evaluations, setEvaluations] = useState<Record<string, AnswerEvaluation>>({});
   const questions = useEndpointQuery(ENDPOINTS.sessionQuestions, sessionId ? (s) => api.sessionQuestions(sessionId, s) : null, [sessionId]);
   const generate = useAction(() => api.generateQuestions(sessionId));
-  const evaluate = useAction((qid: string, text: string) => api.evaluateAnswer(sessionId, { question_id: qid, answer: text }));
+  const generateQuestionsForSession = useAction(() => api.generateQuestionsForSession(sessionId));
+  const evaluate = useAction((sessionId: string, questionId: string, answerText: string) => api.evaluateAnswer(sessionId, questionId, answerText));
   const recording = useEndpointSupport(ENDPOINTS.evaluateAnswer);
   const list: PrepQuestion[] = (questions.data as PrepQuestion[] | undefined) ?? [];
   const active = list[activeIndex];
@@ -108,11 +109,37 @@ function PracticePanel({ sessions, initialSessionId }: { sessions: InterviewSess
     }
   };
 
+  const doGenerateQuestionsForSession = async () => {
+    try {
+      const result = await generateQuestionsForSession.run();
+      // Result shape: {
+      //   generated_count, questions: PrepQuestion[], session_id, interview_type, difficulty,
+      //   new_count, duplicate_count
+      // }
+      const questionsArray = result.questions as PrepQuestion[];
+      const newCount = result.new_count ?? 0;
+      const duplicateCount = result.duplicate_count ?? 0;
+      if (questionsArray.length > 0) {
+        questions.setData(questionsArray);
+        setActiveIndex(0);
+        if (duplicateCount > 0) {
+          toast.success("Questions generated (idempotent)", `${newCount} new + ${duplicateCount} existing questions ready to practise`);
+        } else {
+          toast.success("Questions generated", `${newCount} new questions ready to practise`);
+        }
+      } else {
+        toast.info("No questions generated", "The backend returned no questions.");
+      }
+    } catch (err) {
+      toast.error("Could not generate questions", err instanceof Error ? err.message : undefined);
+    }
+  };
+
   const submitAnswer = async () => {
     if (!active || !answers[active.id]?.trim()) return;
     setEvaluating(true);
     try {
-      const ev = await evaluate.run(active.id, answers[active.id].trim());
+      const ev = await evaluate.run(sessionId, active.id, answers[active.id].trim());
       setEvaluations((prev) => ({ ...prev, [active.id]: ev }));
     } catch (err) {
       toast.error("Evaluation unavailable", err instanceof Error ? err.message : undefined);
@@ -147,6 +174,9 @@ function PracticePanel({ sessions, initialSessionId }: { sessions: InterviewSess
         <div>
           <Button variant="primary" block onClick={doGenerate} loading={generate.pending} disabled={!sessionId || questions.status === "unsupported"} icon={<Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}>
             {list.length ? "Regenerate questions" : "Generate questions"}
+          </Button>
+          <Button variant="secondary" block onClick={doGenerateQuestionsForSession} disabled={!sessionId || questions.status === "unsupported"} icon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}>
+            {list.length ? "Regenerate questions (session)" : "Generate questions (session)"}
           </Button>
         </div>
         <div className="border-t border-line pt-5">
