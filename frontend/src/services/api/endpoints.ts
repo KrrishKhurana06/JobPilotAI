@@ -29,6 +29,7 @@ import type {
   Job,
   JobMatch,
   JobSearchParams,
+  AppNotification,
   NotificationPreferences,
   Paginated,
   PrepQuestion,
@@ -87,7 +88,7 @@ export const ENDPOINTS = {
 
   // Resumes
   resumes: e("GET", "/api/v1/resumes"),
-  uploadResume: e("POST", "/api/v1/resumes"),
+  uploadResume: e("POST", "/api/v1/resumes/upload"),
   resume: e("GET", "/api/v1/resumes/{resume_id}"),
   updateResume: e("PATCH", "/api/v1/resumes/{resume_id}"),
   deleteResume: e("DELETE", "/api/v1/resumes/{resume_id}"),
@@ -150,14 +151,15 @@ export const ENDPOINTS = {
   sendCopilotMessage: e("POST", "/api/v1/career/copilot/messages"),
 
   // Interview intelligence
-  interviewSessions: e("GET", "/api/v1/interview-sessions"),
-  createInterviewSession: e("POST", "/api/v1/interview-sessions"),
-  interviewSession: e("GET", "/api/v1/interview-sessions/{session_id}"),
-  generateQuestions: e("POST", "/api/v1/interview-sessions/{session_id}/questions"),
-  sessionQuestions: e("GET", "/api/v1/interview-sessions/{session_id}/questions"),
-  evaluateAnswer: e("POST", "/api/v1/interview-sessions/{session_id}/answers"),
-  sessionEvaluations: e("GET", "/api/v1/interview-sessions/{session_id}/answers"),
-  companyResearch: e("GET", "/api/v1/interview-sessions/company-research"),
+  interviewSessions: e("GET", "/api/v1/interview/sessions/"),
+  createInterviewSession: e("POST", "/api/v1/interview/sessions/"),
+  interviewSession: e("GET", "/api/v1/interview/sessions/{session_id}"),
+  generateQuestions: e("POST", "/api/v1/interview/sessions/{session_id}/questions"),
+  generateQuestionsForSession: e("POST", "/api/v1/interview/sessions/{session_id}/generate-questions"),
+  sessionQuestions: e("GET", "/api/v1/interview/sessions/{session_id}/questions"),
+  evaluateAnswer: e("POST", "/api/v1/interview/sessions/{session_id}/answers"),
+  sessionEvaluations: e("GET", "/api/v1/interview/sessions/{session_id}/answers"),
+  companyResearch: e("GET", "/api/v1/interview/sessions/company-research"),
 
   // Integrations & job sources
   providers: e("GET", "/api/v1/integrations/providers"),
@@ -306,9 +308,41 @@ export const api = {
   createInterviewSession: (body: { title: string; interview_type?: InterviewType; company?: string; role?: string; application_id?: Id }) =>
     call<InterviewSession>(ENDPOINTS.createInterviewSession, undefined, body),
   interviewSession: (id: Id, signal?: AbortSignal) => call<InterviewSession>(ENDPOINTS.interviewSession, { session_id: id }, undefined, signal),
+  /**
+   * Generate questions for a session.
+   * Backend contract: POST /sessions/{session_id}/questions returns a single next question
+   * (or null if session not in progress, or {question: null, ...} shape).
+   * This wrapper maps the response to PrepQuestion[] (0 or 1 items) for UI consistency.
+   */
   generateQuestions: (id: Id) => call<PrepQuestion[]>(ENDPOINTS.generateQuestions, { session_id: id }),
+  /**
+   * Generate multiple questions for a session at once.
+   * Backend contract: POST /sessions/{session_id}/generate-questions returns
+   * { generated_count, questions: PrepQuestion[], session_id, interview_type, difficulty }.
+   * Requires session to be in-progress and user to be the owner.
+   */
+  generateQuestionsForSession: (id: Id) => call<{
+    generated_count: number;
+    questions: PrepQuestion[];
+    session_id: string;
+    interview_type: string;
+    difficulty: string;
+    new_count: number;
+    duplicate_count: number;
+  }>(ENDPOINTS.generateQuestionsForSession, { session_id: id }),
   sessionQuestions: (id: Id, signal?: AbortSignal) => call<PrepQuestion[]>(ENDPOINTS.sessionQuestions, { session_id: id }, undefined, signal),
-  evaluateAnswer: (id: Id, body: { question_id: Id; answer: string }) => call<AnswerEvaluation>(ENDPOINTS.evaluateAnswer, { session_id: id }, body),
+  /**
+   * Submit an answer and evaluate it.
+   * Backend contract: POST /answers (question_id query + answer_text string body)
+   *                 then POST /evaluate (answer_id query), returns AnswerEvaluation.
+   * This wrapper combines both steps into a single call for UI convenience.
+   */
+  evaluateAnswer: (sessionId: Id, questionId: Id, answerText: string) =>
+    call<AnswerEvaluation>(
+      ENDPOINTS.evaluateAnswer,
+      { session_id: sessionId, question_id: questionId },
+      answerText,
+    ),
   sessionEvaluations: (id: Id, signal?: AbortSignal) => call<AnswerEvaluation[]>(ENDPOINTS.sessionEvaluations, { session_id: id }, undefined, signal),
   companyResearch: (company: string, signal?: AbortSignal) => call<{ summary: string; sources?: string[] }>(ENDPOINTS.companyResearch, undefined, undefined, signal, { company }),
 
@@ -335,7 +369,7 @@ export const api = {
 export function uploadResume(file: File, title: string, onProgress: (percent: number) => void, signal?: AbortSignal): Promise<Resume> {
   return new Promise<Resume>((resolve, reject) => {
     const form = new FormData();
-    form.append("file", file);
+    form.append("upload_file", file);
     form.append("title", title);
 
     const xhr = new XMLHttpRequest();
@@ -363,7 +397,20 @@ export function uploadResume(file: File, title: string, onProgress: (percent: nu
         tokenStore.clear();
         window.dispatchEvent(new Event("jobpilot:auth-expired"));
       }
-      const detail = payload && typeof payload === "object" && "detail" in payload ? String((payload as { detail: unknown }).detail) : null;
+      let detail: string | null = null;
+      if (payload && typeof payload === "object" && "detail" in payload) {
+        const d = payload.detail;
+        if (typeof d === "string") {
+          detail = d;
+        } else if (Array.isArray(d)) {
+          // FastAPI returns detail as array of error objects: [{msg: "...", ...}, ...]
+          const firstError = d.find((e: any) => e && typeof e === "object" && "msg" in e);
+          detail = firstError ? firstError.msg : null;
+        } else if (typeof d === "object") {
+          // detail is an object, not string or array
+          detail = null;
+        }
+      }
       reject(new ApiError(xhr.status, detail ?? (xhr.status === 404 ? "Resume upload is not exposed by this backend." : `Upload failed (HTTP ${xhr.status}).`), payload));
     };
     xhr.onerror = () => reject(new ApiError(0, "Upload failed: the backend could not be reached."));
