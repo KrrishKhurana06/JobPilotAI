@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 
 from ..database import get_db
+from ..auth import get_current_user
 from ..models.models import MasterResume, UserProfile, JobListing
 from ..schemas.schemas import MasterResumeRead, MasterResumeUpload
 from ..schemas.resume_analysis import (
@@ -40,7 +41,7 @@ async def upload_resume(
     upload_file: UploadFile = File(...),
     title: str = "Master Resume",
     is_master: bool = True,
-    user_id: Optional[str] = None,
+    current_user: UserProfile = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """Upload and extract text from a resume file (PDF or DOCX)"""
@@ -55,8 +56,7 @@ async def upload_resume(
     content = await upload_file.read()
 
     # Save file
-    resume_service = ResumeService()
-    safe_filename = f"{user_id}_{upload_file.filename}" if user_id else upload_file.filename
+    safe_filename = f"{current_user.id}_{upload_file.filename}"
     saved_path = resume_service.save_uploaded_file(content, safe_filename)
 
     # Extract text
@@ -70,7 +70,7 @@ async def upload_resume(
     # Create database record
     db_resume = MasterResume(
         title=title,
-        user_profile_id=user_id,
+        user_profile_id=current_user.id,
         file_type=extract_result.file_type,
         file_path=str(saved_path),
         extracted_text=extract_result.text,
