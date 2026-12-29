@@ -17,6 +17,43 @@ from ..models.interview_models import (
     InterviewPreparationPlan,
 )
 
+_EVALUATION_SCORE_COLUMNS = (
+    "technical_score",
+    "conceptual_score",
+    "relevance_score",
+    "completeness_score",
+    "clarity_score",
+    "problem_solving_score",
+    "communication_score",
+)
+
+_CRITERION_TO_SCORE_COLUMN = {
+    "technical_correctness": "technical_score",
+    "conceptual understanding": "conceptual_score",
+    "relevance": "relevance_score",
+    "completeness": "completeness_score",
+    "clarity": "clarity_score",
+    "problem-solving": "problem_solving_score",
+    "communication quality": "communication_score",
+}
+
+
+def _serialize_text_list(value: Any) -> Optional[str]:
+    """Serialize a list of feedback strings into a Text column value."""
+    if value is None:
+        return None
+    if isinstance(value, str):
+        return value
+    items = [str(item).strip() for item in value if item is not None and str(item).strip()]
+    return "; ".join(items) if items else None
+
+
+def _deserialize_text_list(value: Optional[str]) -> List[str]:
+    """Parse a Text column value written by _serialize_text_list back to a list."""
+    if not value:
+        return []
+    return [part.strip() for part in value.split("; ") if part.strip()]
+
 
 class InterviewService:
     """Manages interview session lifecycle and state."""
@@ -176,14 +213,7 @@ class InterviewService:
         if not session or session.status != "in-progress":
             return None
         
-        # Count existing questions answered
-        from sqlalchemy import select, func as func2
-        count_stmt = select(func2(InterviewAnswer.question_id).count().label("answered")). \
-            select_from(InterviewAnswer).where(
-                InterviewAnswer.question_id.isnot(None)
-            )
-        
-        # Get unanswered questions at the current/next order
+        # Get questions at the current/next order
         stmt = select(InterviewQuestion).where(
             InterviewQuestion.session_id == session_id,
             InterviewQuestion.order_index > current_order
@@ -213,6 +243,15 @@ class InterviewService:
         if not session or session.status != "in-progress":
             return None
         
+        # Verify the question belongs to this session
+        question_stmt = select(InterviewQuestion).where(
+            InterviewQuestion.id == question_id,
+            InterviewQuestion.session_id == session_id,
+        )
+        question_result = self.db.execute(question_stmt)
+        if question_result.scalar_one_or_none() is None:
+            return None
+
         # Check if this question already has an answer from this user
         ans_stmt = select(InterviewAnswer).where(
             InterviewAnswer.question_id == question_id,
@@ -245,9 +284,9 @@ class InterviewService:
     
     def _get_answer_count(self, session_id: str, user_profile_id: str) -> int:
         """Get the number of answers for a session."""
-        from sqlalchemy import select, func as func2
+        from sqlalchemy import select, func
         
-        stmt = select(func2(InterviewAnswer.id).count()).select_from(InterviewAnswer).where(
+        stmt = select(func.count(InterviewAnswer.id)).select_from(InterviewAnswer).where(
             InterviewAnswer.user_profile_id == user_profile_id,
             InterviewAnswer.question_id.in_(
                 self._get_question_ids(session_id)
@@ -260,21 +299,84 @@ class InterviewService:
         """Get all question IDs for a session."""
         from sqlalchemy import select
         
-        stmt = select(InterviewQuestion.question_id).where(
+        stmt = select(InterviewQuestion.id).where(
             InterviewQuestion.session_id == session_id
         )
         result = self.db.execute(stmt)
         return [row[0] for row in result.all()]
-    
+
+    def _persist_evaluation(
+        self,
+        answer: InterviewAnswer,
+        *,
+        overall_score: float,
+        score_columns: Dict[str, float],
+        strengths: Any,
+        weaknesses: Any,
+        missing_concepts: Any,
+        suggested_improvement: Any,
+        example_improved_answer: Optional[str],
+    ) -> InterviewEvaluation:
+        """Create or update the ORM evaluation for an answer."""
+        evaluation = answer.evaluation
+        if evaluation is None:
+            evaluation = InterviewEvaluation()
+            answer.evaluation = evaluation
+
+        evaluation.overall_score = float(overall_score)
+        for column in _EVALUATION_SCORE_COLUMNS:
+            value = score_columns.get(column, 0.5)
+            setattr(evaluation, column, max(0.0, min(1.0, float(value))))
+        evaluation.strengths = _serialize_text_list(strengths)
+        evaluation.weaknesses = _serialize_text_list(weaknesses)
+        evaluation.missing_concepts = _serialize_text_list(missing_concepts)
+        evaluation.suggested_improvement = _serialize_text_list(suggested_improvement)
+        evaluation.example_improved_answer = example_improved_answer
+        evaluation.evaluated_at = datetime.now(timezone.utc)
+
+        try:
+            self.db.add(evaluation)
+            self.db.commit()
+            self.db.refresh(evaluation)
+        except Exception:
+            self.db.rollback()
+            raise
+        return evaluation
+
+    def save_answer_evaluation(
+        self, answer: InterviewAnswer, evaluation: Any
+    ) -> InterviewEvaluation:
+        """Persist an AnswerEvaluationService result onto an answer."""
+        score_columns: Dict[str, float] = {}
+        for criterion_score in getattr(evaluation, "criterion_scores", []) or []:
+            criterion = getattr(criterion_score, "criterion", None)
+            criterion_key = (
+                criterion.value if hasattr(criterion, "value") else str(criterion)
+            ).strip().lower()
+            column = _CRITERION_TO_SCORE_COLUMN.get(criterion_key)
+            if column:
+                score_columns[column] = float(criterion_score.score)
+
+        return self._persist_evaluation(
+            answer,
+            overall_score=float(evaluation.overall_score),
+            score_columns=score_columns,
+            strengths=getattr(evaluation, "strengths", []),
+            weaknesses=getattr(evaluation, "weaknesses", []),
+            missing_concepts=getattr(evaluation, "missing_concepts", []),
+            suggested_improvement=getattr(evaluation, "suggested_improvements", []),
+            example_improved_answer=getattr(evaluation, "example_improved_answer", None),
+        )
+
     def evaluate_answer(
         self, 
         answer_id: str, 
         evaluation_data: Dict[str, Any],
     ) -> Optional[InterviewEvaluation]:
-        """Evaluate a submitted answer."""
+        """Evaluate a submitted answer from precomputed evaluation data."""
         from sqlalchemy import select
         
-        # Verify answer belongs to user's session
+        # Verify answer exists
         ans_stmt = select(InterviewAnswer).where(
             InterviewAnswer.id == answer_id
         )
@@ -284,31 +386,37 @@ class InterviewService:
         if not answer:
             return None
         
-        # Create evaluation
-        evaluation = InterviewEvaluation(
-            overall_score=evaluation_data.get("overall_score", 0.5),
+        score_columns: Dict[str, float] = {}
+        raw_criteria = evaluation_data.get("criteria") or {}
+        if isinstance(raw_criteria, dict):
+            for criterion_name, score in raw_criteria.items():
+                column = _CRITERION_TO_SCORE_COLUMN.get(str(criterion_name).strip().lower())
+                if not column:
+                    continue
+                if isinstance(score, dict):
+                    score = score.get("score", 0.5)
+                score_columns[column] = float(score)
+        for entry in evaluation_data.get("criterion_scores") or []:
+            if not isinstance(entry, dict):
+                continue
+            column = _CRITERION_TO_SCORE_COLUMN.get(
+                str(entry.get("criterion", "")).strip().lower()
+            )
+            if column:
+                score_columns[column] = float(entry.get("score", 0.5))
+
+        return self._persist_evaluation(
+            answer,
+            overall_score=float(evaluation_data.get("overall_score", 0.5)),
+            score_columns=score_columns,
+            strengths=evaluation_data.get("strengths"),
+            weaknesses=evaluation_data.get("weaknesses"),
+            missing_concepts=evaluation_data.get("missing_concepts"),
+            suggested_improvement=evaluation_data.get(
+                "suggested_improvements", evaluation_data.get("suggested_improvement")
+            ),
+            example_improved_answer=evaluation_data.get("example_improved_answer"),
         )
-        
-        # Add criterion scores
-        for criterion_name, score in evaluation_data.get("criteria", {}).items():
-            # Map to enum
-            for crit in EvaluationCriterion:
-                if crit.value == criterion_name:
-                    evaluation.criterion_scores.append(
-                        CriterionScore(
-                            criterion=crit,
-                            score=score,
-                        )
-                    )
-                    break
-        
-        # Store evaluation
-        answer.evaluation = evaluation
-        
-        self.db.commit()
-        self.db.refresh(answer)
-        
-        return evaluation
     
     def generate_preparation_plan(
         self, 
@@ -333,23 +441,26 @@ class InterviewService:
         daily_goals = []
         
         for session in sessions:
-            if session.status == "completed":
-                # Get completed answers and evaluations
-                ans_stmt = select(InterviewAnswer).where(
-                    InterviewAnswer.user_profile_id == user_profile_id,
-                    InterviewAnswer.question_id.in_(
-                        self._get_question_ids_from_session(sessions)
-                    )
-                )
-                ans_result = self.db.execute(ans_stmt)
-                answers = ans_result.scalars().all()
-                
-                for answer in answers:
-                    if answer.evaluation:
-                        # Aggregate weak areas
-                        for weakness in answer.evaluation.weaknesses or []:
-                            if weakness not in weak_areas:
-                                weak_areas.append(weakness)
+            if session.status != "completed":
+                continue
+            question_ids = self._get_question_ids(session.id)
+            if not question_ids:
+                continue
+
+            # Get answers for this completed session
+            ans_stmt = select(InterviewAnswer).where(
+                InterviewAnswer.user_profile_id == user_profile_id,
+                InterviewAnswer.question_id.in_(question_ids),
+            )
+            ans_result = self.db.execute(ans_stmt)
+            answers = ans_result.scalars().all()
+
+            for answer in answers:
+                if answer.evaluation:
+                    # Aggregate weak areas from persisted evaluations
+                    for weakness in _deserialize_text_list(answer.evaluation.weaknesses):
+                        if weakness not in weak_areas:
+                            weak_areas.append(weakness)
         
         # Generate recommendations based on weak areas
         if weak_areas:
@@ -398,11 +509,13 @@ class InterviewService:
         return plan
     
     def _get_question_ids_from_session(self, sessions) -> List[str]:
-        """Get question IDs from a list of sessions."""
+        """Get question IDs from a list of sessions or session IDs."""
         from sqlalchemy import select
         
-        session_ids = [s.id for s in sessions]
-        stmt = select(InterviewQuestion.question_id).where(
+        session_ids = [s.id if hasattr(s, "id") else s for s in sessions]
+        if not session_ids:
+            return []
+        stmt = select(InterviewQuestion.id).where(
             InterviewQuestion.session_id.in_(session_ids)
         )
         result = self.db.execute(stmt)
