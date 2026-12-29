@@ -8,7 +8,7 @@ import { ActivityFeed, ProgressBar, StatCard } from "../components/ui/DataDispla
 import { Button, Card, CardHeader, EmptyState, StatusBadge } from "../components/ui/Primitives";
 import { QueryBody } from "../components/ui/QueryBody";
 import { APPLICATION_STATUS, INTERVIEW_TYPE_LABEL, formatDateTime, relativeTime, SEVERITY_TONE } from "../utils/format";
-import type { Application, ApplicationStatus, Interview } from "../types/api";
+import type { Application, ApplicationStatus, Interview, Severity } from "../types/api";
 import { APPLICATION_STATUS_ORDER } from "../services/api/endpoints";
 import { cn } from "../utils/cn";
 
@@ -255,7 +255,7 @@ export function CommandCenterPage() {
                         <p className="mt-0.5 text-[11px] text-mist">
                           <span className="capitalize">{n.severity}</span> · {relativeTime(n.created_at)}
                         </p>
-                        <span className="sr-only">{SEVERITY_TONE[n.severity]}</span>
+                        <span className="sr-only">{SEVERITY_TONE[n.severity as Severity]}</span>
                       </div>
                     </li>
                   ))}
