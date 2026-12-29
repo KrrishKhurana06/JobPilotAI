@@ -118,7 +118,7 @@ const RESUME_STATUS: Record<Resume["status"], { label: string; tone: Tone }> = {
 };
 
 export function ResumeCard({ resume, selected, onSelect, actions }: { resume: Resume; selected?: boolean; onSelect?: () => void; actions?: ReactNode }) {
-  const status = RESUME_STATUS[resume.status];
+  const status = RESUME_STATUS[resume.status] ?? RESUME_STATUS.uploaded;
   return (
     <article className={cn("rounded-xl border bg-paper p-4 transition-colors", selected ? "border-sage/60 ring-1 ring-sage/20" : "border-line hover:border-sage-soft")}>
       <div className="flex items-start gap-3">
