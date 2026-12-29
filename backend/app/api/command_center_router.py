@@ -17,7 +17,7 @@ from ..services.command_center_service import (
     get_ai_recommendations,
 )
 
-router = APIRouter(prefix="/v1/command-center", tags=["command-center"])
+router = APIRouter(prefix="/command-center", tags=["command-center"])
 
 
 @router.get("/dashboard/{user_profile_id}", summary="Get unified dashboard summary")
