@@ -387,3 +387,103 @@ def test_generate_questions_preserves_existing_questions_and_answers(
         assert len(all_questions) >= 1, "Expected at least one new question"
     finally:
         db.close()
+
+
+def test_generate_questions_skips_leading_duplicates_and_keeps_new(
+    user_factory, started_session
+):
+    """Regression: when an early generated question already exists, skip it and persist the remaining new ones."""
+    session_id, user_id = started_session
+
+    # Seed the session with the first skill-based question that QuestionGenerationService emits
+    duplicate_text = "Explain your experience with python and how you've used it in real projects."
+    add_question(session_id, text=duplicate_text, order_index=1)
+
+    response = client.post(
+        f"{INTERVIEW_BASE}/sessions/{session_id}/generate-questions",
+        headers=auth_headers(user_id),
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["duplicate_count"] == 1
+    assert body["new_count"] == body["generated_count"] - 1
+
+    db = SessionLocal()
+    try:
+        stored = (
+            db.query(InterviewQuestion)
+            .filter(InterviewQuestion.session_id == session_id)
+            .order_by(InterviewQuestion.order_index)
+            .all()
+        )
+        texts = [q.question_text for q in stored]
+        assert texts.count(duplicate_text) == 1, f"Duplicate inserted: {texts}"
+        assert len(stored) == body["generated_count"]
+        assert [q.order_index for q in stored] == list(range(1, len(stored) + 1))
+    finally:
+        db.close()
+
+
+def test_generate_questions_idempotent_on_repeat_and_force_appends_order(
+    user_factory, started_session
+):
+    """Repeated calls add no duplicates; force=True appends with sequential order_index."""
+    session_id, user_id = started_session
+
+    first = client.post(
+        f"{INTERVIEW_BASE}/sessions/{session_id}/generate-questions",
+        headers=auth_headers(user_id),
+    )
+    assert first.status_code == 200, first.text
+    first_body = first.json()
+    assert first_body["new_count"] == first_body["generated_count"]
+    assert first_body["duplicate_count"] == 0
+
+    second = client.post(
+        f"{INTERVIEW_BASE}/sessions/{session_id}/generate-questions",
+        headers=auth_headers(user_id),
+    )
+    assert second.status_code == 200, second.text
+    second_body = second.json()
+    assert second_body["new_count"] == 0
+    assert second_body["duplicate_count"] == second_body["generated_count"]
+
+    forced = client.post(
+        f"{INTERVIEW_BASE}/sessions/{session_id}/generate-questions",
+        params={"force": True},
+        headers=auth_headers(user_id),
+    )
+    assert forced.status_code == 200, forced.text
+    forced_body = forced.json()
+    assert forced_body["new_count"] == forced_body["generated_count"]
+    assert forced_body["duplicate_count"] == 0
+    expected_start = first_body["generated_count"] + 1
+    assert [q["order_index"] for q in forced_body["questions"]] == list(
+        range(expected_start, expected_start + forced_body["new_count"])
+    )
+
+
+def test_generate_questions_fallback_id_does_not_raise_name_error(
+    user_factory, started_session
+):
+    """Regression: fallback ID generation when add_question returns None must use uuid.uuid4()."""
+    session_id, user_id = started_session
+
+    class NullAddQuestionService(InterviewService):
+        def add_question(self, **kwargs):
+            return None
+
+    db = SessionLocal()
+    try:
+        app.dependency_overrides[get_interview_service] = lambda: NullAddQuestionService(db)
+        response = client.post(
+            f"{INTERVIEW_BASE}/sessions/{session_id}/generate-questions",
+            headers=auth_headers(user_id),
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["new_count"] == body["generated_count"]
+        assert all(q["id"] for q in body["questions"])
+    finally:
+        app.dependency_overrides.pop(get_interview_service, None)
+        db.close()

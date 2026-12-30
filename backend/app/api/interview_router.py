@@ -5,7 +5,7 @@ answer submission, evaluation, and analytics.
 """
 
 import uuid
-from typing import Optional
+from typing import Any, Dict, List, Optional
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Body
@@ -566,7 +566,6 @@ def generate_questions(
         user_skills = current_user.skills or []
 
         # Generate questions using the service
-        from backend.app.services.question_generation_service import QuestionGenerationService
         q_service = QuestionGenerationService(
             profile=current_user,
             skills=user_skills,
@@ -583,25 +582,22 @@ def generate_questions(
         )
 
         # Idempotency: check existing questions to avoid duplicates.
-        # Only add questions whose (question_text, category) pair does not
-        # already exist in this session. This prevents accidental duplication
-        # from repeated clicks or network retries.
-        existing_questions = []
-        if not force:
-            existing_q_stmt = (
-                db.query(InterviewQuestion)
-                .filter(InterviewQuestion.session_id == session_id)
-                .order_by(InterviewQuestion.order_index)
-            )
-            existing_questions = existing_q_stmt.all()
+        # Only add questions whose question_text does not already exist in this
+        # session. This prevents accidental duplication from repeated clicks or
+        # network retries.
+        all_existing_questions = (
+            db.query(InterviewQuestion)
+            .filter(InterviewQuestion.session_id == session_id)
+            .order_by(InterviewQuestion.order_index)
+            .all()
+        )
+        existing_questions = [] if force else all_existing_questions
 
         # Build a set of existing question texts from DB for idempotency matching.
-        existing_question_texts: set = set()
-        for eq in existing_questions:
-            existing_question_texts.add(eq.question_text)
+        seen_question_texts = {eq.question_text for eq in existing_questions}
 
-        # Separate generated questions into new vs duplicates
-        new_count = 0
+        # Separate generated questions into new vs duplicates while preserving order.
+        new_questions: List[Dict[str, Any]] = []
         duplicate_count = 0
 
         for q in generated:
@@ -609,19 +605,21 @@ def generate_questions(
             # DB questions store them as "question_text". Match the generated "question"
             # text against existing DB question_text for idempotency.
             q_key = q.get("question", "")
-            if q_key in existing_question_texts:
+            if q_key in seen_question_texts:
                 duplicate_count += 1
                 continue
-            new_count += 1
+            seen_question_texts.add(q_key)
+            new_questions.append(q)
+
+        new_count = len(new_questions)
 
         # Build response: existing questions from DB (kept as-is) + new questions appended
         combined: List[Dict[str, Any]] = []
 
         # Add existing questions from DB with their original order_index
-        existing_from_db: List[Dict[str, Any]] = []
         if not force:
             for eq in existing_questions:
-                existing_from_db.append(
+                combined.append(
                     {
                         "id": eq.id,
                         "question_text": eq.question_text,
@@ -633,18 +631,20 @@ def generate_questions(
                     }
                 )
 
-        combined.extend(existing_from_db)
-
-        # Add new questions appended after existing, with sequential order_index.
+        # Add new questions appended after existing DB rows, with sequential order_index.
         # Each new question is persisted via InterviewService.add_question().
-        next_order = 1 if not existing_from_db else max(c["order_index"] for c in existing_from_db) + 1  # type: ignore[arg-type]
-        for i in range(new_count):
+        next_order = (
+            max((q.order_index or 0) for q in all_existing_questions) + 1
+            if all_existing_questions
+            else 1
+        )
+        for q in new_questions:
             question = service.add_question(
                 session_id=session_id,
-                question_text=generated[i]["question"],
-                category=generated[i].get("category", "technical"),
-                type=generated[i].get("type", "technical"),
-                difficulty=generated[i].get("difficulty", difficulty),
+                question_text=q["question"],
+                category=q.get("category", "technical"),
+                type=q.get("type", "technical"),
+                difficulty=q.get("difficulty", difficulty),
                 order_index=next_order,
                 estimated_time=5,
             )
@@ -664,11 +664,11 @@ def generate_questions(
                 # Fallback: create a minimal entry if add_question fails
                 combined.append(
                     {
-                        "id": str(uuid4()),
-                        "question_text": generated[i]["question"],
-                        "category": generated[i].get("category", "technical"),
-                        "type": generated[i].get("type", "technical"),
-                        "difficulty": generated[i].get("difficulty", difficulty),
+                        "id": str(uuid.uuid4()),
+                        "question_text": q["question"],
+                        "category": q.get("category", "technical"),
+                        "type": q.get("type", "technical"),
+                        "difficulty": q.get("difficulty", difficulty),
                         "order_index": next_order,
                         "estimated_time_minutes": 5,
                     }
